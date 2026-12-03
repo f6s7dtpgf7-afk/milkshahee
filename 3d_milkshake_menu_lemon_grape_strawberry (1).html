@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Shake Bar — Lemon, Grape & Strawberry</title>
+  <style>
+    :root {
+      --bg-top: #3d350b;
+      --bg-bottom: #141103;
+      --accent: #facc15;
+      --accent-soft: rgba(250, 204, 21, 0.16);
+      --accent-glow: rgba(250, 204, 21, 0.32);
+      --panel-bg: rgba(255, 255, 255, 0.05);
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #fffdf5;
+      --muted: #d6cfb8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 22%, var(--bg-top) 0%, var(--bg-bottom) 74%);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 18px 16px 36px;
+      transition: background 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      overflow-x: hidden;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 430px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      user-select: none;
+    }
+
+    /* Top Header */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 2px 4px;
+    }
+
+    .brand {
+      font-size: 0.8rem;
+      font-weight: 900;
+      letter-spacing: 2.2px;
+      text-transform: uppercase;
+      color: var(--accent);
+      transition: color 0.45s ease;
+    }
+
+    .swipe-hint {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--muted);
+      opacity: 0.85;
+    }
+
+    /* Completely Transparent / Borderless Floating Product Stage */
+    .stage {
+      position: relative;
+      padding: 6px 4px 10px;
+      touch-action: pan-y;
+      cursor: grab;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+    }
+
+    .stage:active {
+      cursor: grabbing;
+    }
+
+    /* Ambient volumetric backlight glow behind the transparent 3D cup */
+    .ambient-halo {
+      position: absolute;
+      top: 42%;
+      left: 50%;
+      width: 240px;
+      height: 240px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+      filter: blur(22px);
+      pointer-events: none;
+      z-index: 0;
+      transition: background 0.6s ease;
+    }
+
+    .nav-row {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 6px;
+    }
+
+    .nav-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(8px);
+      color: var(--text);
+      font-size: 1.25rem;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: transform 0.2s ease, background 0.25s ease, border-color 0.25s ease;
+    }
+
+    .nav-btn:hover {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      transform: scale(1.08);
+    }
+
+    .nav-btn:active {
+      transform: scale(0.94);
+    }
+
+    .dots {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      border: none;
+      background: rgba(255, 255, 255, 0.28);
+      cursor: pointer;
+      transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .dot.active {
+      width: 26px;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+
+    /* Isolated 3D Cup Showcase (No background card) */
+    .cup-wrap {
+      position: relative;
+      z-index: 1;
+      height: 300px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      perspective: 1000px;
+      margin: 2px 0 4px;
+    }
+
+    .cup-3d {
+      width: 280px;
+      height: 295px;
+      will-change: transform, opacity;
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+      filter: drop-shadow(0 28px 30px rgba(0, 0, 0, 0.62));
+    }
+
+    .cup-3d.enter-next {
+      animation: enterFromRight 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .cup-3d.enter-prev {
+      animation: enterFromLeft 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes enterFromRight {
+      0% {
+        opacity: 0;
+        transform: translateX(42px) scale(0.86) rotate(6deg);
+      }
+      100% {
+        opacity: 1;
+        transform: translateX(0) scale(1) rotate(0deg);
+      }
+    }
+
+    @keyframes enterFromLeft {
+      0% {
+        opacity: 0;
+        transform: translateX(-42px) scale(0.86) rotate(-6deg);
+      }
+      100% {
+        opacity: 1;
+        transform: translateX(0) scale(1) rotate(0deg);
+      }
+    }
+
+    /* Physics-inspired floating fruit & cream animations */
+    .float-a {
+      animation: floatA 3.5s ease-in-out infinite;
+    }
+
+    .float-b {
+      animation: floatB 4.1s ease-in-out infinite;
+    }
+
+    .float-c {
+      animation: floatC 3.8s ease-in-out infinite;
+    }
+
+    @keyframes floatA {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-9px) rotate(4deg); }
+    }
+
+    @keyframes floatB {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-11px) rotate(-5deg); }
+    }
+
+    @keyframes floatC {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-6px) scale(1.03); }
+    }
+
+    /* Typography & Flavor Meta */
+    .flavor-meta {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      padding: 0 8px;
+      animation: textRise 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes textRise {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .flavor-title {
+      font-size: 1.75rem;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      text-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .flavor-desc {
+      font-size: 0.86rem;
+      color: var(--muted);
+      margin-top: 5px;
+      line-height: 1.42;
+      max-width: 340px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .price-pill {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 5px 16px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      font-weight: 900;
+      font-size: 1.02rem;
+      letter-spacing: 0.4px;
+      transition: all 0.4s ease;
+    }
+
+    /* Compact Glass Order Dock */
+    .order-panel {
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 16px 18px 18px;
+      backdrop-filter: blur(16px);
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+    }
+
+    .qty-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .qty-label {
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .qty-box {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(0, 0, 0, 0.32);
+      padding: 5px 9px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+
+    .qty-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      border: none;
+      background: var(--accent);
+      color: #120d04;
+      font-size: 1.2rem;
+      font-weight: 900;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: transform 0.15s ease, background 0.4s ease;
+    }
+
+    .qty-btn:active {
+      transform: scale(0.9);
+    }
+
+    .qty-num {
+      min-width: 24px;
+      text-align: center;
+      font-size: 1.08rem;
+      font-weight: 900;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-group label {
+      font-size: 0.72rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+    }
+
+    .field-group input {
+      width: 100%;
+      padding: 10px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.34);
+      color: var(--text);
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.25s ease;
+    }
+
+    .field-group input::placeholder {
+      color: rgba(255, 255, 255, 0.38);
+    }
+
+    .field-group input:focus {
+      border-color: var(--accent);
+    }
+
+    .summary-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .summary-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .total-tag {
+      font-size: 0.7rem;
+      font-weight: 800;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .summary-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .total-price {
+      font-size: 1.42rem;
+      font-weight: 900;
+      color: var(--accent);
+      white-space: nowrap;
+      transition: color 0.4s ease;
+    }
+
+    .status-msg {
+      min-height: 16px;
+      font-size: 0.8rem;
+      color: #ff9e9e;
+      text-align: center;
+    }
+
+    .wa-btn {
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 15px;
+      background: linear-gradient(135deg, #2be370 0%, #1fb858 100%);
+      color: #05180c;
+      font-size: 0.96rem;
+      font-weight: 900;
+      letter-spacing: 0.7px;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(37, 211, 102, 0.28);
+      transition: transform 0.15s ease, filter 0.2s ease;
+    }
+
+    .wa-btn:hover {
+      filter: brightness(1.06);
+    }
+
+    .wa-btn:active {
+      transform: scale(0.98);
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="top-bar">
+      <span class="brand">3D SHAKE BAR</span>
+      <span class="swipe-hint">← SWIPE OR TAP →</span>
+    </header>
+
+    <!-- Borderless / Transparent Floating 3D Product Stage -->
+    <section class="stage" id="swipeStage" aria-label="Interactive Milkshake Showcase">
+      <div class="ambient-halo"></div>
+
+      <div class="nav-row">
+        <button class="nav-btn" type="button" id="prevBtn" aria-label="Previous flavor">‹</button>
+        <div class="dots" id="dotsWrap"></div>
+        <button class="nav-btn" type="button" id="nextBtn" aria-label="Next flavor">›</button>
+      </div>
+
+      <div class="cup-wrap">
+        <div class="cup-3d" id="cupContainer"></div>
+      </div>
+
+      <div class="flavor-meta" id="flavorMeta">
+        <h1 class="flavor-title" id="flavorTitle">LEMON ZEST</h1>
+        <p class="flavor-desc" id="flavorDesc">Silky Meyer lemon cream shake, whipped cream swirl, and floating citrus wheels.</p>
+        <span class="price-pill" id="flavorPrice">$7.50</span>
+      </div>
+    </section>
+
+    <!-- Interactive Order Controls & WhatsApp Checkout -->
+    <section class="order-panel">
+      <div class="qty-row">
+        <span class="qty-label" id="qtyLabel">LEMON ZEST — QUANTITY</span>
+        <div class="qty-box">
+          <button class="qty-btn" type="button" id="minusBtn" aria-label="Decrease quantity">−</button>
+          <span class="qty-num" id="qtyValue">1</span>
+          <button class="qty-btn" type="button" id="plusBtn" aria-label="Increase quantity">+</button>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label for="customerNote">Table / Name / Delivery Note (Optional)</label>
+        <input type="text" id="customerNote" placeholder="e.g. Table 4 or Sarah - Takeout" />
+      </div>
+
+      <div class="summary-line">
+        <div class="summary-left">
+          <span class="total-tag">TOTAL</span>
+          <span class="summary-sub" id="summaryBreakdown">1x Lemon Zest ($7.50)</span>
+        </div>
+        <span class="total-price" id="totalPrice">$7.50</span>
+      </div>
+
+      <p class="status-msg" id="statusMsg"></p>
+
+      <button class="wa-btn" type="button" id="whatsappBtn">ORDER ON WHATSAPP</button>
+    </section>
+  </main>
+
+  <script>
+    const WHATSAPP_NUMBER = "50933695538";
+
+    const flavors = [
+      {
+        id: "lemon",
+        name: "LEMON",
+        shortName: "Lemon",
+        desc: "Silky Meyer lemon cream shake, whipped cream swirl, and floating citrus wheels.",
+        price: 4.00,
+        bgTop: "#3d350b",
+        bgBottom: "#141103",
+        accent: "#facc15",
+        accentSoft: "rgba(250, 204, 21, 0.16)",
+        accentGlow: "rgba(250, 204, 21, 0.34)",
+        svg: `
+          <svg viewBox="0 0 280 295" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <!-- 3D Lemon Cream Body Gradient -->
+              <linearGradient id="lemonBody" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#eab308"/>
+                <stop offset="28%" stop-color="#fef08a"/>
+                <stop offset="65%" stop-color="#fde047"/>
+                <stop offset="100%" stop-color="#ca8a04"/>
+              </linearGradient>
+              <!-- Swirl Ribbon -->
+              <linearGradient id="lemonSwirl" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72"/>
+                <stop offset="100%" stop-color="#fef9c3" stop-opacity="0.12"/>
+              </linearGradient>
+              <!-- Studio Glass Specular Reflection -->
+              <linearGradient id="glassSpecular" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.52"/>
+                <stop offset="18%" stop-color="#ffffff" stop-opacity="0.1"/>
+                <stop offset="76%" stop-color="#ffffff" stop-opacity="0.02"/>
+                <stop offset="92%" stop-color="#ffffff" stop-opacity="0.28"/>
+                <stop offset="100%" stop-color="#ffffff" stop-opacity="0.06"/>
+              </linearGradient>
+              <!-- Whipped Cream Shading -->
+              <radialGradient id="lemonCream" cx="38%" cy="30%" r="68%">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="70%" stop-color="#fefce8"/>
+                <stop offset="100%" stop-color="#e7dfb8"/>
+              </radialGradient>
+              <!-- Realistic Lemon Rind -->
+              <radialGradient id="lemonRind" cx="35%" cy="30%" r="70%">
+                <stop offset="0%" stop-color="#fef08a"/>
+                <stop offset="60%" stop-color="#facc15"/>
+                <stop offset="100%" stop-color="#a16207"/>
+              </radialGradient>
+            </defs>
+
+            <!-- Floating Lemon Slice Top-Left -->
+            <g class="float-a" transform="translate(26, 56) rotate(-18)">
+              <circle cx="26" cy="26" r="24" fill="url(#lemonRind)"/>
+              <circle cx="26" cy="26" r="20" fill="#fefce8"/>
+              <circle cx="26" cy="26" r="17.5" fill="#fde047"/>
+              <g stroke="#fefce8" stroke-width="2">
+                <line x1="26" y1="8.5" x2="26" y2="43.5"/>
+                <line x1="8.5" y1="26" x2="43.5" y2="26"/>
+                <line x1="13.6" y1="13.6" x2="38.4" y2="38.4"/>
+                <line x1="38.4" y1="13.6" x2="13.6" y2="38.4"/>
+              </g>
+              <circle cx="26" cy="26" r="3" fill="#fefce8"/>
+            </g>
+
+            <!-- Floating Whole Lemon Wedge Top-Right -->
+            <g class="float-b" transform="translate(202, 50) rotate(22)">
+              <path d="M8,28 C12,10 38,6 48,22 C54,32 42,46 24,44 C12,42 6,35 8,28 Z" fill="url(#lemonRind)"/>
+              <ellipse cx="10" cy="28" rx="3" ry="4" fill="#fef08a"/>
+              <ellipse cx="48" cy="22" rx="2.5" ry="3.5" fill="#ca8a04"/>
+              <path d="M16,20 C24,14 34,14 40,20" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.55"/>
+            </g>
+
+            <!-- Floating Citrus Zest Curls & Cream Droplets -->
+            <g class="float-c">
+              <path d="M44,168 C32,162 28,176 40,182 C50,186 46,196 36,194" fill="none" stroke="#facc15" stroke-width="4.5" stroke-linecap="round"/>
+              <circle cx="62" cy="138" r="5" fill="#fefce8" opacity="0.9"/>
+              <circle cx="222" cy="146" r="6" fill="#fef08a" opacity="0.88"/>
+              <path d="M226,184 C238,178 242,192 230,198 C220,202 224,212 234,210" fill="none" stroke="#eab308" stroke-width="4.5" stroke-linecap="round"/>
+            </g>
+
+            <!-- Studio Straw -->
+            <g transform="rotate(13 172 34)">
+              <rect x="166" y="24" width="14" height="92" rx="7" fill="#eab308"/>
+              <rect x="169" y="26" width="4.5" height="88" rx="2.2" fill="#fef9c3" opacity="0.7"/>
+            </g>
+
+            <!-- Whipped Cream Crown -->
+            <g class="float-c">
+              <path d="M88,112 C72,110 70,90 92,85 C88,68 110,58 128,66 C134,48 156,48 162,66 C180,63 192,80 180,94 C196,99 192,114 172,114 Z" fill="url(#lemonCream)"/>
+              <path d="M112,72 C126,60 148,60 156,74" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" opacity="0.85"/>
+              <!-- Zest curl perched on cream -->
+              <path d="M132,62 C138,54 148,56 146,64" fill="none" stroke="#facc15" stroke-width="3.5" stroke-linecap="round"/>
+            </g>
+
+            <!-- 3D Tapered Glass Cup -->
+            <path d="M74,112 L206,112 L185,256 C184,264 177,270 169,270 L111,270 C103,270 96,264 95,256 Z" fill="url(#lemonBody)"/>
+
+            <!-- Creamy Internal Swirl -->
+            <path d="M84,148 C116,134 156,166 196,144 L191,176 C152,196 114,166 89,180 Z" fill="url(#lemonSwirl)"/>
+            <path d="M90,196 C124,182 154,210 187,194 L183,220 C152,234 122,208 93,220 Z" fill="url(#lemonSwirl)"/>
+
+            <!-- Cup Top Liquid Rim -->
+            <ellipse cx="140" cy="112" rx="66" ry="12" fill="#fef08a"/>
+            <ellipse cx="140" cy="112" rx="56" ry="7.5" fill="#eab308" opacity="0.55"/>
+
+            <!-- Specular Glass Highlights & Thick Glass Base -->
+            <path d="M74,112 L206,112 L185,256 C184,264 177,270 169,270 L111,270 C103,270 96,264 95,256 Z" fill="url(#glassSpecular)"/>
+            <path d="M97,252 L183,252 L181,262 C180,266 176,268 171,268 L109,268 C104,268 100,266 99,262 Z" fill="#ffffff" opacity="0.22"/>
+            <!-- Condensation droplets on glass -->
+            <circle cx="114" cy="162" r="2.2" fill="#ffffff" opacity="0.55"/>
+            <circle cx="164" cy="186" r="2.6" fill="#ffffff" opacity="0.5"/>
+            <circle cx="126" cy="214" r="1.8" fill="#ffffff" opacity="0.45"/>
+          </svg>
+        `
+      },
+      {
+        id: "grape",
+        name: "ROYAL GRAPE",
+        shortName: "Royal Grape",
+        desc: "Velvety Concord grape cream shake, whipped cream crown, and floating glossy grapes.",
+        price: 5.00,
+        bgTop: "#2e1042",
+        bgBottom: "#100518",
+        accent: "#c084fc",
+        accentSoft: "rgba(192, 132, 252, 0.18)",
+        accentGlow: "rgba(192, 132, 252, 0.36)",
+        svg: `
+          <svg viewBox="0 0 280 295" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <!-- 3D Grape Cream Body Gradient -->
+              <linearGradient id="grapeBody" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#6b21a8"/>
+                <stop offset="30%" stop-color="#c084fc"/>
+                <stop offset="68%" stop-color="#9333ea"/>
+                <stop offset="100%" stop-color="#4c1d95"/>
+              </linearGradient>
+              <linearGradient id="grapeSwirl" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#f3e8ff" stop-opacity="0.72"/>
+                <stop offset="100%" stop-color="#d8b4fe" stop-opacity="0.1"/>
+              </linearGradient>
+              <linearGradient id="grapeGlass" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.5"/>
+                <stop offset="18%" stop-color="#ffffff" stop-opacity="0.09"/>
+                <stop offset="78%" stop-color="#ffffff" stop-opacity="0.02"/>
+                <stop offset="94%" stop-color="#ffffff" stop-opacity="0.26"/>
+                <stop offset="100%" stop-color="#ffffff" stop-opacity="0.05"/>
+              </linearGradient>
+              <radialGradient id="grapeCream" cx="38%" cy="30%" r="68%">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="72%" stop-color="#f5edff"/>
+                <stop offset="100%" stop-color="#d5bfe8"/>
+              </radialGradient>
+              <!-- Glossy 3D Grape Sphere -->
+              <radialGradient id="grapeOrb" cx="32%" cy="28%" r="70%">
+                <stop offset="0%" stop-color="#e9d5ff"/>
+                <stop offset="32%" stop-color="#9333ea"/>
+                <stop offset="78%" stop-color="#581c87"/>
+                <stop offset="100%" stop-color="#2e1065"/>
+              </radialGradient>
+            </defs>
+
+            <!-- Floating Grape Cluster Top-Left -->
+            <g class="float-b" transform="translate(30, 52)">
+              <path d="M22,6 C26,2 34,4 32,10" fill="none" stroke="#4ade80" stroke-width="3" stroke-linecap="round"/>
+              <circle cx="18" cy="22" r="11" fill="url(#grapeOrb)"/>
+              <circle cx="34" cy="20" r="11" fill="url(#grapeOrb)"/>
+              <circle cx="26" cy="34" r="11.5" fill="url(#grapeOrb)"/>
+              <circle cx="15" cy="18" r="2.4" fill="#ffffff" opacity="0.65"/>
+              <circle cx="31" cy="16" r="2.4" fill="#ffffff" opacity="0.65"/>
+              <circle cx="23" cy="30" r="2.6" fill="#ffffff" opacity="0.7"/>
+            </g>
+
+            <!-- Floating Single Glossy Grape Top-Right -->
+            <g class="float-a" transform="translate(206, 56)">
+              <ellipse cx="22" cy="24" rx="14" ry="16" transform="rotate(18 22 24)" fill="url(#grapeOrb)"/>
+              <ellipse cx="17" cy="18" rx="3" ry="4.5" transform="rotate(18 17 18)" fill="#ffffff" opacity="0.68"/>
+            </g>
+
+            <!-- Floating Lower Grapes & Cream Splash Droplets -->
+            <g class="float-c">
+              <circle cx="44" cy="176" r="11" fill="url(#grapeOrb)"/>
+              <circle cx="40" cy="172" r="2.4" fill="#ffffff" opacity="0.65"/>
+              <circle cx="64" cy="138" r="5" fill="#f3e8ff" opacity="0.9"/>
+
+              <circle cx="232" cy="172" r="12" fill="url(#grapeOrb)"/>
+              <circle cx="228" cy="168" r="2.6" fill="#ffffff" opacity="0.68"/>
+              <circle cx="216" cy="134" r="5.5" fill="#e9d5ff" opacity="0.88"/>
+            </g>
+
+            <!-- Lavender Straw -->
+            <g transform="rotate(-12 106 34)">
+              <rect x="100" y="24" width="14" height="92" rx="7" fill="#a855f7"/>
+              <rect x="103" y="26" width="4.5" height="88" rx="2.2" fill="#f3e8ff" opacity="0.7"/>
+            </g>
+
+            <!-- Whipped Cream Crown -->
+            <g class="float-c">
+              <path d="M88,112 C72,110 70,90 92,85 C88,68 110,58 128,66 C134,48 156,48 162,66 C180,63 192,80 180,94 C196,99 192,114 172,114 Z" fill="url(#grapeCream)"/>
+              <path d="M112,72 C126,60 148,60 156,74" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" opacity="0.85"/>
+              <!-- Grape garnish perched on top -->
+              <circle cx="144" cy="60" r="8" fill="url(#grapeOrb)"/>
+              <circle cx="141" cy="57" r="1.8" fill="#ffffff" opacity="0.7"/>
+            </g>
+
+            <!-- 3D Tapered Glass Cup -->
+            <path d="M74,112 L206,112 L185,256 C184,264 177,270 169,270 L111,270 C103,270 96,264 95,256 Z" fill="url(#grapeBody)"/>
+
+            <!-- Creamy Purple Swirls -->
+            <path d="M84,148 C116,134 156,166 196,144 L191,176 C152,196 114,166 89,180 Z" fill="url(#grapeSwirl)"/>
+            <path d="M90,196 C124,182 154,210 187,194 L183,220 C152,234 122,208 93,220 Z" fill="url(#grapeSwirl)"/>
+
+            <!-- Cup Top Liquid Rim -->
+            <ellipse cx="140" cy="112" rx="66" ry="12" fill="#d8b4fe"/>
+            <ellipse cx="140" cy="112" rx="56" ry="7.5" fill="#7e22ce" opacity="0.55"/>
+
+            <!-- Specular Glass Highlights & Base -->
+            <path d="M74,112 L206,112 L185,256 C184,264 177,270 169,270 L111,270 C103,270 96,264 95,256 Z" fill="url(#grapeGlass)"/>
+            <path d="M97,252 L183,252 L181,262 C180,266 176,268 171,268 L109,268 C104,268 100,266 99,262 Z" fill="#ffffff" opacity="0.22"/>
+            <circle cx="116" cy="166" r="2.2" fill="#ffffff" opacity="0.55"/>
+            <circle cx="166" cy="192" r="2.6" fill="#ffffff" opacity="0.5"/>
+          </svg>
+        `
+      },
+      {
+        id: "strawberry",
+        name: "FRESH STRAWBERRY",
+        shortName: "Fresh Strawberry",
+        desc: "Chilled berry cream shake, whipped cream swirl, and floating ripe strawberries.",
+        price: 7.00
+    ,
+        bgTop: "#5c1124",
+        bgBottom: "#170409",
+        accent: "#fb7185",
+        accentSoft: "rgba(251, 113, 133, 0.18)",
+        accentGlow: "rgba(251, 113, 133, 0.36)",
+        svg: `
+          <svg viewBox="0 0 280 295" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <!-- 3D Strawberry Cream Body Gradient -->
+              <linearGradient id="berryBody" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#f43f5e"/>
+                <stop offset="30%" stop-color="#fecdd3"/>
+                <stop offset="68%" stop-color="#fb7185"/>
+                <stop offset="100%" stop-color="#be123c"/>
+              </linearGradient>
+              <linearGradient id="berrySwirl" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.74"/>
+                <stop offset="100%" stop-color="#ffe4e6" stop-opacity="0.1"/>
+              </linearGradient>
+              <linearGradient id="berryGlass" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.5"/>
+                <stop offset="18%" stop-color="#ffffff" stop-opacity="0.09"/>
+                <stop offset="78%" stop-color="#ffffff" stop-opacity="0.02"/>
+                <stop offset="94%" stop-color="#ffffff" stop-opacity="0.26"/>
+                <stop offset="100%" stop-color="#ffffff" stop-opacity="0.05"/>
+              </linearGradient>
+              <radialGradient id="berryCream" cx="38%" cy="30%" r="68%">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="72%" stop-color="#fff1f2"/>
+                <stop offset="100%" stop-color="#f3c6ce"/>
+              </radialGradient>
+              <radialGradient id="berryFruit" cx="34%" cy="28%" r="72%">
+                <stop offset="0%" stop-color="#ff6b81"/>
+                <stop offset="58%" stop-color="#e11d48"/>
+                <stop offset="100%" stop-color="#881337"/>
+              </radialGradient>
+            </defs>
+
+            <!-- Floating Whole Strawberry Top-Left -->
+            <g class="float-a" transform="translate(26, 52) rotate(-16)">
+              <path d="M22,10 C34,10 42,22 37,35 C32,47 22,54 22,54 C22,54 12,47 7,35 C2,22 10,10 22,10 Z" fill="url(#berryFruit)"/>
+              <path d="M12,11 L22,4 L32,11 L25,15 L19,15 Z" fill="#22c55e"/>
+              <circle cx="17" cy="24" r="1.4" fill="#ffe4e6"/>
+              <circle cx="27" cy="26" r="1.4" fill="#ffe4e6"/>
+              <circle cx="22" cy="36" r="1.4" fill="#ffe4e6"/>
+              <circle cx="16" cy="38" r="1.2" fill="#ffe4e6"/>
+            </g>
+
+            <!-- Floating Strawberry Half Top-Right -->
+            <g class="float-b" transform="translate(204, 52) rotate(20)">
+              <path d="M20,10 C31,10 38,20 34,32 C29,43 20,49 20,49 C20,49 11,43 6,32 C2,20 9,10 20,10 Z" fill="url(#berryFruit)"/>
+              <path d="M20,13 C28,13 33,21 30,30 C26,39 20,44 20,44 C20,44 14,39 10,30 C7,21 12,13 20,13 Z" fill="#fda4af"/>
+              <path d="M20,16 L20,41" stroke="#fff1f2" stroke-width="2.5" stroke-linecap="round"/>
+              <path d="M11,11 L20,4 L29,11 L23,14 L17,14 Z" fill="#22c55e"/>
+            </g>
+
+            <!-- Floating Lower Strawberry & Cream Droplets -->
+            <g class="float-c">
+              <g transform="translate(26, 162) rotate(-24)">
+                <path d="M16,8 C25,8 30,16 27,26 C23,35 16,40 16,40 C16,40 9,35 5,26 C2,16 7,8 16,8 Z" fill="url(#berryFruit)"/>
+                <path d="M9,9 L16,3 L23,9 L18,12 L14,12 Z" fill="#22c55e"/>
+              </g>
+              <circle cx="64" cy="136" r="5" fill="#fff1f2" opacity="0.92"/>
+              <circle cx="220" cy="146" r="6" fill="#fecdd3" opacity="0.9"/>
+              <circle cx="234" cy="182" r="4" fill="#fb7185" opacity="0.85"/>
+            </g>
+
+            <!-- Pink Studio Straw -->
+            <g transform="rotate(13 172 34)">
+              <rect x="166" y="24" width="14" height="92" rx="7" fill="#f43f5e"/>
+              <rect x="169" y="26" width="4.5" height="88" rx="2.2" fill="#ffe4e6" opacity="0.72"/>
+            </g>
+
+            <!-- Whipped Cream Crown -->
+            <g class="float-c">
+              <path d="M88,112 C72,110 70,90 92,85 C88,68 110,58 128,66 C134,48 156,48 162,66 C180,63 192,80 180,94 C196,99 192,114 172,114 Z" fill="url(#berryCream)"/>
+              <path d="M112,72 C126,60 148,60 156,74" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" opacity="0.85"/>
+              <!-- Berry glaze drizzle on whipped cream -->
+              <path d="M116,82 C128,74 146,76 154,86" fill="none" stroke="#f43f5e" stroke-width="3.2" stroke-linecap="round" opacity="0.7"/>
+            </g>
+
+            <!-- 3D Tapered Glass Cup -->
+            <path d="M74,112 L206,112 L185,256 C184,264 177,270 169,270 L111,270 C103,270 96,264 95,256 Z" fill="url(#berryBody)"/>
+
+            <!-- Creamy Strawberry Swirls -->
+            <path d="M84,148 C116,134 156,166 196,144 L191,176 C152,196 114,166 89,180 Z" fill="url(#berrySwirl)"/>
+            <path d="M90,196 C124,182 154,210 187,194 L183,220 C152,234 122,208 93,220 Z" fill="url(#berrySwirl)"/>
+
+            <!-- Cup Top Liquid Rim -->
+            <ellipse cx="140" cy="112" rx="66" ry="12" fill="#fecdd3"/>
+            <ellipse cx="140" cy="112" rx="56" ry="7.5" fill="#e11d48" opacity="0.48"/>
+
+            <!-- Specular Glass Highlights & Base -->
+            <path d="M74,112 L206,112 L185,256 C184,264 177,270 169,270 L111,270 C103,270 96,264 95,256 Z" fill="url(#berryGlass)"/>
+            <path d="M97,252 L183,252 L181,262 C180,266 176,268 171,268 L109,268 C104,268 100,266 99,262 Z" fill="#ffffff" opacity="0.22"/>
+            <circle cx="115" cy="164" r="2.2" fill="#ffffff" opacity="0.55"/>
+            <circle cx="165" cy="190" r="2.6" fill="#ffffff" opacity="0.5"/>
+          </svg>
+        `
+      }
+    ];
+
+    let currentIndex = 0;
+    const quantities = flavors.map(() => 1);
+
+    const root = document.documentElement;
+    const cupContainer = document.getElementById("cupContainer");
+    const flavorTitle = document.getElementById("flavorTitle");
+    const flavorDesc = document.getElementById("flavorDesc");
+    const flavorPrice = document.getElementById("flavorPrice");
+    const qtyLabel = document.getElementById("qtyLabel");
+    const qtyValue = document.getElementById("qtyValue");
+    const summaryBreakdown = document.getElementById("summaryBreakdown");
+    const totalPrice = document.getElementById("totalPrice");
+    const statusMsg = document.getElementById("statusMsg");
+    const dotsWrap = document.getElementById("dotsWrap");
+
+    function renderDots() {
+      dotsWrap.innerHTML = "";
+      flavors.forEach((f, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `dot ${idx === currentIndex ? "active" : ""}`;
+        btn.setAttribute("aria-label", `Select ${f.name}`);
+        btn.addEventListener("click", () => {
+          const dir = idx > currentIndex ? "next" : "prev";
+          goToFlavor(idx, dir);
+        });
+        dotsWrap.appendChild(btn);
+      });
+    }
+
+    function updateOrderSummary() {
+      const activeItems = flavors
+        .map((f, idx) => ({ ...f, qty: quantities[idx] }))
+        .filter(item => item.qty > 0);
+
+      const grandTotal = activeItems.reduce((sum, item) => sum + item.qty * item.price, 0);
+      totalPrice.textContent = `$${grandTotal.toFixed(2)}`;
+
+      if (activeItems.length === 0) {
+        summaryBreakdown.textContent = "No items selected";
+      } else {
+        summaryBreakdown.textContent = activeItems
+          .map(item => `${item.qty}x ${item.shortName} ($${(item.qty * item.price).toFixed(2)})`)
+          .join(" • ");
+      }
+    }
+
+    function renderFlavor(direction = "none") {
+      const f = flavors[currentIndex];
+      root.style.setProperty("--bg-top", f.bgTop);
+      root.style.setProperty("--bg-bottom", f.bgBottom);
+      root.style.setProperty("--accent", f.accent);
+      root.style.setProperty("--accent-soft", f.accentSoft);
+      root.style.setProperty("--accent-glow", f.accentGlow);
+
+      cupContainer.innerHTML = f.svg;
+      flavorTitle.textContent = f.name;
+      flavorDesc.textContent = f.desc;
+      flavorPrice.textContent = `$${f.price.toFixed(2)}`;
+      qtyLabel.textContent = `${f.name} — QUANTITY`;
+      qtyValue.textContent = quantities[currentIndex];
+
+      cupContainer.classList.remove("enter-next", "enter-prev");
+      if (direction === "next" || direction === "prev") {
+        void cupContainer.offsetWidth;
+        cupContainer.classList.add(direction === "next" ? "enter-next" : "enter-prev");
+
+        const meta = document.getElementById("flavorMeta");
+        meta.style.animation = "none";
+        void meta.offsetWidth;
+        meta.style.animation = "textRise 0.42s cubic-bezier(0.22, 1, 0.36, 1)";
+      }
+
+      renderDots();
+      updateOrderSummary();
+    }
+
+    function goToFlavor(index, direction = "next") {
+      currentIndex = (index + flavors.length) % flavors.length;
+      statusMsg.textContent = "";
+      renderFlavor(direction);
+    }
+
+    document.getElementById("prevBtn").addEventListener("click", () => goToFlavor(currentIndex - 1, "prev"));
+    document.getElementById("nextBtn").addEventListener("click", () => goToFlavor(currentIndex + 1, "next"));
+
+    document.getElementById("minusBtn").addEventListener("click", () => {
+      quantities[currentIndex] = Math.max(0, quantities[currentIndex] - 1);
+      qtyValue.textContent = quantities[currentIndex];
+      statusMsg.textContent = "";
+      updateOrderSummary();
+    });
+
+    document.getElementById("plusBtn").addEventListener("click", () => {
+      quantities[currentIndex] += 1;
+      qtyValue.textContent = quantities[currentIndex];
+      statusMsg.textContent = "";
+      updateOrderSummary();
+    });
+
+    // Touch Swipe & Mouse Drag Navigation
+    const stage = document.getElementById("swipeStage");
+    let startX = 0;
+    let isDragging = false;
+
+    function handleStart(clientX) {
+      startX = clientX;
+      isDragging = true;
+    }
+
+    function handleMove(clientX) {
+      if (!isDragging) return;
+      const dx = clientX - startX;
+      const clamped = Math.max(-55, Math.min(55, dx));
+      cupContainer.style.transform = `translateX(${clamped * 0.48}px) rotate(${clamped * 0.16}deg)`;
+    }
+
+    function handleEnd(clientX) {
+      if (!isDragging) return;
+      isDragging = false;
+      cupContainer.style.transform = "";
+      const dx = clientX - startX;
+      if (Math.abs(dx) > 42) {
+        if (dx < 0) goToFlavor(currentIndex + 1, "next");
+        else goToFlavor(currentIndex - 1, "prev");
+      }
+    }
+
+    stage.addEventListener("touchstart", e => handleStart(e.touches[0].clientX), { passive: true });
+    stage.addEventListener("touchmove", e => handleMove(e.touches[0].clientX), { passive: true });
+    stage.addEventListener("touchend", e => handleEnd(e.changedTouches[0].clientX));
+
+    stage.addEventListener("mousedown", e => handleStart(e.clientX));
+    window.addEventListener("mousemove", e => handleMove(e.clientX));
+    window.addEventListener("mouseup", e => handleEnd(e.clientX));
+
+    // WhatsApp Order Formatter
+    document.getElementById("whatsappBtn").addEventListener("click", () => {
+      const selected = flavors
+        .map((f, idx) => ({ ...f, qty: quantities[idx] }))
+        .filter(item => item.qty > 0);
+
+      if (selected.length === 0) {
+        statusMsg.textContent = "Please select at least 1 milkshake before ordering.";
+        return;
+      }
+
+      statusMsg.textContent = "";
+      const note = document.getElementById("customerNote").value.trim();
+      const total = selected.reduce((sum, item) => sum + item.qty * item.price, 0);
+
+      const itemLines = selected.map(
+        item => `- ${item.qty}x ${item.shortName} ($${(item.qty * item.price).toFixed(2)})`
+      );
+
+      const messageParts = [
+        "*NEW 3D SHAKE BAR ORDER*",
+        "",
+        "*Items:*",
+        ...itemLines
+      ];
+
+      if (note) {
+        messageParts.push("", `*Note:* ${note}`);
+      }
+
+      messageParts.push("", `*Total:* $${total.toFixed(2)}`);
+
+      const text = messageParts.join("\n");
+      const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+      window.open(url, "_blank", "noopener,noreferrer");
+    });
+
+    renderFlavor("none");
+  </script>
+</body>
+</html>
